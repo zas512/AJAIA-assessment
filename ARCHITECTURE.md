@@ -1,0 +1,19 @@
+# AJAIA Documents architecture
+
+## Application
+
+Next.js App Router serves the workspace, account pages, and Tiptap editor. Server Actions handle account and document changes. A route handler generates PDF and Word downloads from the saved document. Vercel deploys the GitHub `main` branch, and the public demo uses a separate database from local development.
+
+## Data and access
+
+MongoDB stores each document as one record with its title, Tiptap JSON, owner ID, sharing grants, revision, and last-edited timestamp. Storing the editor’s JSON preserves headings, lists, and inline formatting when a document reopens. The dashboard reads document metadata, while the editor and download route load the full content.
+
+The server gets the account ID from the session and checks it in the document query. Owners can rename and share. Invited editors can update content. The same read check protects both the editor URL and downloads. Email addresses are normalized and unique, and a password change keeps the account ID and document ownership intact.
+
+Passwords are hashed with scrypt. The browser holds an opaque session cookie, and MongoDB stores its digest and expiration. Password changes rotate the current session and invalidate older sessions for that account.
+
+## Priorities and tradeoffs
+
+I prioritized the flow from signup to a document that a second account can edit. Explicit saves give that flow a clear success point. Each body save checks the revision and increments it in the same database update, so a stale edit cannot overwrite a newer one. Title changes are handled separately so a rename and a body edit can save independently.
+
+UTF-8 text import covers a common way to bring existing notes into the editor. PDF and Word downloads use the last saved revision. The MongoDB integration test exercises document isolation, invitation access, owner-only renaming, and stale-save rejection.

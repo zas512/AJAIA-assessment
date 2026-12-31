@@ -5,6 +5,8 @@
 - [Live product](https://ajaia-assessment-olive.vercel.app/)
 - [Source repository](https://github.com/zas512/AJAIA-assessment)
 - [Local setup and test instructions](README.md)
+- [Architecture note](ARCHITECTURE.md)
+- [AI workflow note](AI_WORKFLOW.md)
 
 ## What to test
 
