@@ -72,7 +72,8 @@ export function DocumentEditor(props: Props) {
   function save() {
     if (!editor || saving) return;
     const editsAtSave = changeCount.current;
-    const body = editor.getJSON();
+    // ProseMirror attributes can have a null prototype. Send plain JSON across the server action.
+    const body = JSON.stringify(editor.getJSON());
     if (!props.id) editor.setEditable(false, false);
     setError("");
     startSaving(async () => {

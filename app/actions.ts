@@ -16,7 +16,7 @@ export async function saveDocument(
   viewerId: string,
   revision: number,
   title: string | null,
-  content: JSONContent,
+  serializedContent: string,
 ) {
   const account = await activeAccount();
   if (!account || account._id !== viewerId) return { error: "Your session changed. Sign in again before saving." };
@@ -25,11 +25,13 @@ export async function saveDocument(
   }
   const cleanTitle = title === null ? null : title.trim();
 
+  if (typeof serializedContent !== "string" || Buffer.byteLength(serializedContent) > maxContentLength) {
+    return { error: "The document is too large or has an invalid format." };
+  }
   let validated: JSONContent;
   try {
-    if (!content || content.type !== "doc" || Buffer.byteLength(JSON.stringify(content)) > maxContentLength) {
-      return { error: "The document is too large or has an invalid format." };
-    }
+    const content: JSONContent = JSON.parse(serializedContent);
+    if (content?.type !== "doc") return { error: "The document has an invalid format." };
     const node = getSchema(extensions).nodeFromJSON(content);
     node.check();
     validated = node.toJSON();
