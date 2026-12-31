@@ -63,7 +63,7 @@ export default async function HomePage({ searchParams }: {
         </nav>
 
         {unavailable ? (
-          <p className="notice" role="alert">Could not load documents. Check the MongoDB connection and reload this page.</p>
+          <p className="notice" role="alert">Could not load documents. Reload the page to try again.</p>
         ) : documents.length ? (
           <section className="document-list" aria-label={view === "owned" ? "My documents" : "Shared with me"}>
             <div className="list-labels"><span>Title</span><span>Owner</span><span>Last edited</span><span /></div>

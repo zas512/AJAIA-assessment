@@ -10,6 +10,7 @@ import { extensions } from "./lib/editor-schema";
 const maxTitle = 120;
 const maxTextBytes = 100_000;
 const maxContentLength = 400_000;
+const documentSchema = getSchema(extensions);
 
 function normalizeTitle(title: unknown) {
   if (typeof title !== "string") return null;
@@ -45,11 +46,6 @@ export async function saveDocument(
 ) {
   const account = await activeAccount();
   if (!account || account._id !== viewerId) return { error: "Your session changed. Sign in again before saving." };
-  const cleanTitle = normalizeTitle(title);
-  if (id === null && !cleanTitle) {
-    return { error: "Enter a title between 1 and 120 characters." };
-  }
-
   if (typeof serializedContent !== "string" || Buffer.byteLength(serializedContent) > maxContentLength) {
     return { error: "The document is too large or has an invalid format." };
   }
@@ -57,19 +53,20 @@ export async function saveDocument(
   try {
     const content: JSONContent = JSON.parse(serializedContent);
     if (content?.type !== "doc") return { error: "The document has an invalid format." };
-    const node = getSchema(extensions).nodeFromJSON(content);
+    const node = documentSchema.nodeFromJSON(content);
     node.check();
     validated = node.toJSON();
   } catch {
     return { error: "The document contains formatting that cannot be saved." };
   }
 
-  let savedId = id;
+  let createdId: string | undefined;
   try {
     if (id === null) {
-      savedId = await createDocument(account._id, cleanTitle!, validated);
+      const cleanTitle = normalizeTitle(title);
+      if (!cleanTitle) return { error: "Enter a title between 1 and 120 characters." };
+      createdId = await createDocument(account._id, cleanTitle, validated);
     } else if (
-      typeof id !== "string" ||
       !Number.isSafeInteger(revision) ||
       !(await updateDocument(id, account._id, revision, validated))
     ) {
@@ -80,8 +77,8 @@ export async function saveDocument(
   }
 
   revalidatePath("/");
-  if (id) revalidatePath(`/documents/${id}`);
-  if (id === null) redirect(`/documents/${savedId}`);
+  if (createdId) redirect(`/documents/${createdId}`);
+  revalidatePath(`/documents/${id}`);
   return { success: true as const };
 }
 
@@ -102,21 +99,22 @@ export async function importText(_previous: { error: string }, formData: FormDat
   }
   if (text.includes("\u0000")) return { error: "Choose a UTF-8 plain text file." };
 
+  const content: JSONContent = {
+    type: "doc",
+    content: text.split(/\r\n|\r|\n/).map((line) =>
+      line ? { type: "paragraph", content: [{ type: "text", text: line }] } : { type: "paragraph" },
+    ),
+  };
+  if (Buffer.byteLength(JSON.stringify(content)) > maxContentLength) {
+    return { error: "This file has too many lines to import." };
+  }
+
+  const title = file.name.slice(0, -4).trim().slice(0, maxTitle) || "Imported document";
   let id: string;
   try {
-    const content: JSONContent = {
-      type: "doc",
-      content: text.split(/\r\n|\r|\n/).map((line) =>
-        line ? { type: "paragraph", content: [{ type: "text", text: line }] } : { type: "paragraph" },
-      ),
-    };
-    if (Buffer.byteLength(JSON.stringify(content)) > maxContentLength) {
-      return { error: "This file has too many lines to import." };
-    }
-    const title = file.name.slice(0, -4).trim().slice(0, maxTitle) || "Imported document";
     id = await createDocument(account._id, title, content);
   } catch {
-    return { error: "Could not import this file. Check the database connection and try again." };
+    return { error: "Could not import this file. Try again." };
   }
   revalidatePath("/");
   redirect(`/documents/${id}`);
@@ -138,7 +136,7 @@ export async function shareDocument(id: string, recipientEmail: string) {
       return { error: "Only the document owner can share it." };
     }
     revalidatePath(`/documents/${id}`);
-    return { recipient };
+    return { recipient: { _id: recipient._id, name: recipient.name } };
   } catch {
     return { error: "Could not share this document. Try again." };
   }

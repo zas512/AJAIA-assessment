@@ -13,6 +13,8 @@ type Account = {
   passwordHash: string;
 };
 
+type SignedInAccount = Pick<Account, "_id" | "name" | "email">;
+type AccountName = Pick<Account, "_id" | "name">;
 type Session = { _id: string; accountId: string; expiresAt: Date };
 type Attempt = { _id: string; count: number; expiresAt: Date };
 const cookieName = "ajaia-session";
@@ -47,11 +49,11 @@ function validToken(value: string | undefined): value is string {
 
 export async function publicAccounts(ids: string[]) {
   if (!ids.length) return [];
-  return users().find({ _id: { $in: ids } }).project<Pick<Account, "_id" | "name" | "email">>(accountFields).toArray();
+  return users().find({ _id: { $in: ids } }).project<AccountName>({ name: 1 }).toArray();
 }
 
 export async function accountByEmail(email: string) {
-  return users().findOne<Pick<Account, "_id" | "name" | "email">>({ email }, { projection: accountFields });
+  return users().findOne<AccountName>({ email }, { projection: { name: 1 } });
 }
 
 export const activeAccount = cache(async () => {
@@ -59,7 +61,7 @@ export const activeAccount = cache(async () => {
   if (!validToken(token)) return null;
   const session = await sessions().findOne({ _id: hash(token), expiresAt: { $gt: new Date() } });
   if (!session) return null;
-  return users().findOne<Pick<Account, "_id" | "name" | "email">>({ _id: session.accountId }, { projection: accountFields });
+  return users().findOne<SignedInAccount>({ _id: session.accountId }, { projection: accountFields });
 });
 
 export function loginDestination(value: unknown) {

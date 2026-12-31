@@ -23,7 +23,7 @@ type Props = {
   sharedWith: Collaborator[];
 };
 
-type Collaborator = { _id: string; name: string; email: string; editable: boolean };
+type Collaborator = { _id: string; name: string; editable: boolean };
 
 export function DocumentEditor(props: Props) {
   const [title, setTitle] = useState(props.title);
@@ -258,13 +258,12 @@ function ShareButton({ id, initialShared }: {
             <li key={account._id}>{account.name} <span>{account.editable ? "Can edit" : "Can view"}</span></li>
           ))}
         </ul>}
-        <form className="dialog-form" action={(formData) => {
+        <form className="dialog-form" action={() => {
           setError("");
           setStatus("");
-          const recipientEmail = String(formData.get("recipient"));
           startSharing(async () => {
             try {
-              const result = await shareDocument(id, recipientEmail);
+              const result = await shareDocument(id, email);
               if (result.recipient) {
                 const recipient = { ...result.recipient, editable: true };
                 setShared((current) => [...current.filter((account) => account._id !== recipient._id), recipient]);

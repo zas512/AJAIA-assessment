@@ -15,7 +15,7 @@ Select **Create an account** on the sign-in page to register with a name, email,
 3. In the second account, open **Shared with me**, edit the document, and save.
 4. Reopen the document in the first account to see the edit. Owners manage titles and invitations.
 
-Invitations grant in-app access immediately. Collaborators edit the same saved document. If someone saves a newer revision first, the app asks the other editor to reopen instead of overwriting that revision. View-only grants created in the earlier demo retain view access until the owner invites that account to edit.
+Invitations grant in-app access immediately. Collaborators edit the same saved document. If someone saves a newer revision first, the app asks the other editor to reopen instead of overwriting that revision.
 
 ## Download documents
 

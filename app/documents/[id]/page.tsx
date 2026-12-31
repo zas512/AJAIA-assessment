@@ -18,7 +18,7 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
     return (
       <main className="workspace route-message">
         <h1>Could not open this document</h1>
-        <p>Check the MongoDB connection and reload the page.</p>
+        <p>Reload the page to try again.</p>
         <Link className="button secondary" href="/">Back to documents</Link>
       </main>
     );
