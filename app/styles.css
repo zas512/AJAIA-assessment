@@ -33,12 +33,10 @@ h1, h2, p { margin: 0; }
 .account-menu summary { display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: 8px; cursor: pointer; list-style: none; }
 .account-menu summary::-webkit-details-marker { display: none; }
 .avatar { width: 32px; height: 32px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; background: #e9e7fb; color: #4939a0; font-size: .75rem; font-weight: 700; }
-.avatar.riley { background: #deefe9; color: #245c4b; }
 .account-options { position: absolute; z-index: 2; right: 0; top: calc(100% + 8px); width: 220px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); box-shadow: 0 12px 28px #1e20401a; }
-.account-options > p { padding: 6px 8px; color: var(--muted); }
+.account-options > p { padding: 6px 8px; color: var(--muted); overflow-wrap: anywhere; }
 .account-options button { display: flex; gap: 8px; width: 100%; align-items: center; padding: 7px; color: var(--ink); background: none; border: 0; border-radius: 6px; text-align: left; }
 .account-options button:not(:disabled):hover { background: var(--lavender); }
-.active-account { margin-left: auto; color: var(--muted); font-size: .75rem; }
 
 .workspace { width: min(100% - 64px, 1040px); margin: 58px auto 64px; }
 .workspace-hero { display: flex; justify-content: space-between; align-items: end; gap: 24px; padding: clamp(25px, 5vw, 50px); border: 1px solid #dfdef2; border-radius: 18px 18px 18px 5px; background: #ebeafa; }
@@ -113,6 +111,16 @@ h1, h2, p { margin: 0; }
 .share-list li { display: flex; justify-content: space-between; gap: 10px; padding: 9px; background: var(--wash); font-size: .88rem; }
 .share-list span { color: var(--muted); }
 .route-message p { margin: 12px 0 20px; color: var(--muted); }
+.shared-owner { margin-inline-start: 4px; padding-inline-start: 8px; border-inline-start: 1px solid var(--line); }
+.login-view { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+.login-panel { width: min(100%, 440px); padding: clamp(24px, 5vw, 40px); border: 1px solid var(--line); border-radius: 18px 18px 18px 5px; background: var(--paper); }
+.login-panel h1 { margin-top: 28px; font-size: clamp(1.9rem, 6vw, 2.4rem); letter-spacing: -.05em; line-height: 1.1; }
+.login-panel > p { margin-top: 9px; color: var(--muted); line-height: 1.5; }
+.login-form { margin-top: 23px; display: grid; gap: 8px; }
+.login-form label { font-size: .88rem; font-weight: 650; }
+.login-form input { width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; }
+.login-form input + label { margin-top: 5px; }
+.login-form .button { margin-top: 8px; }
 
 @media (max-width: 660px) {
   .header-inner { padding: 0 16px; }

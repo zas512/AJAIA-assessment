@@ -17,7 +17,7 @@ function collection() {
 }
 
 function documentId(id: string) {
-  return /^[a-f0-9]{24}$/i.test(id) ? new ObjectId(id) : null;
+  return typeof id === "string" && /^[a-f0-9]{24}$/i.test(id) ? new ObjectId(id) : null;
 }
 
 export async function listDocuments(accountId: string, view: "owned" | "shared") {

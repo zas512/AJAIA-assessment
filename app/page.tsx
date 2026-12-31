@@ -1,26 +1,29 @@
 import { ArrowUpRight, ChevronDown, FileText, Files, Plus, Users } from "lucide-react";
 import Link from "next/link";
-import { switchAccount } from "./actions";
+import { signOut } from "./login/actions";
 import { ImportButton } from "./ui/import-button";
-import { activeAccount, demoAccounts, findAccount } from "./lib/accounts";
-import { listDocuments, storageConfigured } from "./lib/documents";
+import { publicAccounts, requireAccount } from "./lib/accounts";
+import { listDocuments } from "./lib/documents";
 
 const formatDate = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
 export default async function HomePage({ searchParams }: {
   searchParams: Promise<{ view?: string }>;
 }) {
-  const [account, query] = await Promise.all([activeAccount(), searchParams]);
+  const [account, query] = await Promise.all([requireAccount(), searchParams]);
   const view = query.view === "shared" ? "shared" : "owned";
-  const configured = storageConfigured();
+  const initials = account.name.split(/\s+/).slice(0, 2).map((name) => name[0]).join("");
   let documents: Awaited<ReturnType<typeof listDocuments>> = [];
+  let ownerNames = new Map<string, string>();
   let unavailable = false;
-  if (configured) {
-    try {
-      documents = await listDocuments(account.id, view);
-    } catch {
-      unavailable = true;
+  try {
+    documents = await listDocuments(account._id, view);
+    if (view === "shared") {
+      const owners = await publicAccounts([...new Set(documents.map((document) => document.ownerId))]);
+      ownerNames = new Map(owners.map((owner) => [owner._id, owner.name]));
     }
+  } catch {
+    unavailable = true;
   }
 
   return (
@@ -29,20 +32,14 @@ export default async function HomePage({ searchParams }: {
         <div className="header-inner">
           <Link href="/" className="brand"><span className="brand-mark"><Files size={18} /></span> AJAIA<span className="brand-divider" /><span className="brand-section">Workspace</span></Link>
           <details className="account-menu">
-            <summary aria-label={`Switch demo account. Active account: ${account.name}`}>
-              <span className={`avatar ${account.id}`}>{account.initials}</span>
+            <summary aria-label={`Account menu for ${account.name}`}>
+              <span className="avatar">{initials}</span>
               <span className="account-name">{account.name}</span>
               <ChevronDown size={15} />
             </summary>
-            <form className="account-options" action={switchAccount}>
-              <p>Demo accounts</p>
-              {demoAccounts.map((option) => (
-                <button key={option.id} name="account" value={option.id} disabled={account.id === option.id}>
-                  <span className={`avatar ${option.id}`}>{option.initials}</span>
-                  {option.name}
-                  {account.id === option.id && <span className="active-account">Active</span>}
-                </button>
-              ))}
+            <form className="account-options" action={signOut}>
+              <p>{account.email}</p>
+              <button type="submit">Sign out</button>
             </form>
           </details>
         </div>
@@ -65,7 +62,6 @@ export default async function HomePage({ searchParams }: {
           <Link href="/?view=shared" aria-current={view === "shared" ? "page" : undefined}><Users size={17} /> Shared with me</Link>
         </nav>
 
-        {!configured && <p className="notice">MongoDB is not connected yet. You can open a draft and try the editor while storage is being set up.</p>}
         {unavailable ? (
           <p className="notice" role="alert">Could not load documents. Check the MongoDB connection and reload this page.</p>
         ) : documents.length ? (
@@ -76,7 +72,7 @@ export default async function HomePage({ searchParams }: {
                 <li key={document._id.toHexString()}>
                   <Link className="document-row" href={`/documents/${document._id.toHexString()}`}>
                     <span className="row-title"><span className="file-icon"><FileText size={18} /></span><strong>{document.title}</strong></span>
-                    <span className="row-owner">{view === "owned" ? "You" : (findAccount(document.ownerId)?.name ?? "Workspace member")}</span>
+                    <span className="row-owner">{view === "owned" ? "You" : (ownerNames.get(document.ownerId) ?? "Workspace member")}</span>
                     <time dateTime={document.updatedAt.toISOString()}>{formatDate.format(document.updatedAt)}</time>
                     <ArrowUpRight className="row-arrow" size={16} aria-hidden />
                   </Link>
@@ -88,7 +84,7 @@ export default async function HomePage({ searchParams }: {
           <section className="empty-shelf">
             <div className="paper-icon" aria-hidden>{view === "owned" ? <FileText size={32} strokeWidth={1.5} /> : <Users size={32} strokeWidth={1.5} />}</div>
             <h2>{view === "owned" ? "Your first draft starts here" : "No shared documents yet"}</h2>
-            <p>{view === "owned" ? "Start with a blank page or bring in an existing text file." : "Documents shared with this demo account will appear here."}</p>
+            <p>{view === "owned" ? "Start with a blank page or bring in an existing text file." : "Documents you’re invited to will appear here."}</p>
             {view === "owned" && <Link className="text-link" href="/documents/new"><Plus size={16} /> Create a document</Link>}
           </section>
         )}

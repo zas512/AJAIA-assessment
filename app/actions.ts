@@ -1,41 +1,29 @@
 "use server";
 
 import { getSchema, type JSONContent } from "@tiptap/core";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { activeAccount, findAccount } from "./lib/accounts";
-import { createDocument, grantViewAccess, storageConfigured, updateDocument } from "./lib/documents";
+import { accountByEmail, activeAccount, normalizeEmail } from "./lib/accounts";
+import { createDocument, inviteEditor, readDocument, updateDocument } from "./lib/documents";
 import { extensions } from "./lib/editor-schema";
 
 const maxTitle = 120;
 const maxTextBytes = 100_000;
 const maxContentLength = 400_000;
 
-export async function switchAccount(formData: FormData) {
-  const account = findAccount(formData.get("account"));
-  if (account) {
-    const jar = await cookies();
-    jar.set("ajaia-account", account.id, {
-      httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/",
-    });
-  }
-  redirect("/");
-}
-
 export async function saveDocument(
   id: string | null,
   viewerId: string,
   revision: number,
-  title: string,
+  title: string | null,
   content: JSONContent,
 ) {
-  if (!storageConfigured()) return { error: "Connect MongoDB before saving this draft." };
-  const { id: accountId } = await activeAccount();
-  if (accountId !== viewerId) return { error: "Your demo account changed. Reopen the document to continue." };
-  if (typeof title !== "string" || !title.trim() || title.trim().length > maxTitle) {
+  const account = await activeAccount();
+  if (!account || account._id !== viewerId) return { error: "Your session changed. Sign in again before saving." };
+  if ((id === null || title !== null) && (typeof title !== "string" || !title.trim() || title.trim().length > maxTitle)) {
     return { error: "Enter a title between 1 and 120 characters." };
   }
+  const cleanTitle = title === null ? null : title.trim();
 
   let validated: JSONContent;
   try {
@@ -52,11 +40,11 @@ export async function saveDocument(
   let savedId = id;
   try {
     if (id === null) {
-      savedId = await createDocument(accountId, title.trim(), validated);
+      savedId = await createDocument(account._id, cleanTitle!, validated);
     } else if (
       typeof id !== "string" ||
       !Number.isSafeInteger(revision) ||
-      !(await updateDocument(id, accountId, revision, title.trim(), validated))
+      !(await updateDocument(id, account._id, revision, cleanTitle, validated))
     ) {
       return { error: "The document changed or you no longer have edit access. Copy any unsaved text before reopening it." };
     }
@@ -65,12 +53,14 @@ export async function saveDocument(
   }
 
   revalidatePath("/");
+  if (id) revalidatePath(`/documents/${id}`);
   if (id === null) redirect(`/documents/${savedId}`);
   return { success: true as const };
 }
 
 export async function importText(_previous: { error: string }, formData: FormData) {
-  if (!storageConfigured()) return { error: "Connect MongoDB before importing a file." };
+  const account = await activeAccount();
+  if (!account) return { error: "Sign in again before importing a file." };
   const file = formData.get("file");
   if (!(file instanceof File) || !file.name.toLowerCase().endsWith(".txt")) {
     return { error: "Choose a .txt file." };
@@ -96,9 +86,8 @@ export async function importText(_previous: { error: string }, formData: FormDat
     if (Buffer.byteLength(JSON.stringify(content)) > maxContentLength) {
       return { error: "This file has too many lines to import." };
     }
-    const account = await activeAccount();
     const title = file.name.slice(0, -4).trim().slice(0, maxTitle) || "Imported document";
-    id = await createDocument(account.id, title, content);
+    id = await createDocument(account._id, title, content);
   } catch {
     return { error: "Could not import this file. Check the database connection and try again." };
   }
@@ -106,15 +95,23 @@ export async function importText(_previous: { error: string }, formData: FormDat
   redirect(`/documents/${id}`);
 }
 
-export async function shareDocument(id: string, recipientId: string) {
+export async function shareDocument(id: string, recipientEmail: string) {
   const owner = await activeAccount();
-  const recipient = findAccount(recipientId);
-  if (!recipient || recipient.id === owner.id) return { error: "Choose a different demo account." };
+  if (!owner) return { error: "Sign in again before sending an invitation." };
+  const email = normalizeEmail(recipientEmail);
+  if (!email || email === owner.email) return { error: "Enter the email address of another workspace account." };
   try {
-    if (!(await grantViewAccess(id, owner.id, recipient.id))) {
+    const document = await readDocument(id, owner._id);
+    if (document?.ownerId !== owner._id) {
       return { error: "Only the document owner can share it." };
     }
-    return { success: true as const };
+    const recipient = await accountByEmail(email);
+    if (!recipient) return { error: "No workspace account uses that email." };
+    if (!(await inviteEditor(id, owner._id, recipient._id))) {
+      return { error: "Only the document owner can share it." };
+    }
+    revalidatePath(`/documents/${id}`);
+    return { recipient };
   } catch {
     return { error: "Could not share this document. Try again." };
   }

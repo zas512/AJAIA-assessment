@@ -18,11 +18,12 @@ type Props = {
   content: JSONContent;
   revision: number;
   editable: boolean;
-  configured: boolean;
+  owner: boolean;
   ownerName: string;
-  sharedWith: string[];
-  recipients: ReadonlyArray<{ id: string; name: string; initials: string }>;
+  sharedWith: Collaborator[];
 };
+
+type Collaborator = { _id: string; name: string; email: string; editable: boolean };
 
 export function DocumentEditor(props: Props) {
   const [title, setTitle] = useState(props.title);
@@ -76,7 +77,7 @@ export function DocumentEditor(props: Props) {
     setError("");
     startSaving(async () => {
       try {
-        const result = await saveDocument(props.id, props.viewerId, revision, title, body);
+        const result = await saveDocument(props.id, props.viewerId, revision, props.owner ? title : null, body);
         if (result?.error) {
           setError(result.error);
           if (!props.id) editor.setEditable(true, false);
@@ -100,7 +101,7 @@ export function DocumentEditor(props: Props) {
         <div className="editor-top">
           <Link
             className="icon-button back-button"
-            href={props.editable ? "/" : "/?view=shared"}
+            href={props.owner ? "/" : "/?view=shared"}
             aria-label="Back to documents"
             title="Back to documents"
             onNavigate={(event) => {
@@ -108,7 +109,7 @@ export function DocumentEditor(props: Props) {
             }}
           ><ArrowLeft size={21} /></Link>
           <div className="editor-name">
-            {props.editable ? (
+            {props.owner ? (
               <input aria-label="Document title" maxLength={120} value={title} readOnly={saving && !props.id} onChange={(event) => {
                 setTitle(event.target.value);
                 changed();
@@ -116,12 +117,13 @@ export function DocumentEditor(props: Props) {
             ) : <h1>{title}</h1>}
             <span className="save-status" role="status">
               {props.editable
-                ? (saving ? "Saving…" : dirty || !props.id ? "Unsaved draft" : <><Check size={13} /> Saved</>)
-                : <><LockKeyhole size={13} /> Read only · Shared by {props.ownerName}</>}
+                ? (saving ? "Saving…" : dirty || !props.id ? "Unsaved changes" : <><Check size={13} /> Saved</>)
+                : <><LockKeyhole size={13} /> Read only</>}
+              {!props.owner && <span className="shared-owner">Shared by {props.ownerName}</span>}
             </span>
           </div>
           {props.editable && <div className="editor-actions">
-            {props.id && <ShareButton id={props.id} recipients={props.recipients} initialShared={props.sharedWith} />}
+            {props.id && props.owner && <ShareButton id={props.id} initialShared={props.sharedWith} />}
             <button className="button primary" type="button" disabled={!editor || saving || (!!props.id && !dirty)} onClick={save}>
               <Save size={16} /> <span>{saving ? "Saving…" : "Save"}</span>
             </button>
@@ -147,7 +149,6 @@ export function DocumentEditor(props: Props) {
         )}
       </header>
       <div className="editor-canvas">
-        {!props.configured && <p className="notice">You can edit this draft. Connect MongoDB to save it.</p>}
         {error && <p className="notice form-error" role="alert">{error}</p>}
         <div className="editor-paper">
           <EditorContent editor={editor} />
@@ -166,16 +167,16 @@ function Tool({ label, icon: Icon, pressed, run }: {
   return <button type="button" className="icon-button" aria-label={label} title={label} aria-pressed={!!pressed} onMouseDown={(event) => event.preventDefault()} onClick={run}><Icon size={18} /></button>;
 }
 
-function ShareButton({ id, recipients, initialShared }: {
+function ShareButton({ id, initialShared }: {
   id: string;
-  recipients: Props["recipients"];
-  initialShared: string[];
+  initialShared: Collaborator[];
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [shared, setShared] = useState(initialShared);
+  const [email, setEmail] = useState("");
   const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
   const [busy, startSharing] = useTransition();
-  const available = recipients.filter((account) => !shared.includes(account.id));
 
   return (
     <>
@@ -185,32 +186,35 @@ function ShareButton({ id, recipients, initialShared }: {
           <h2 id="share-title">Share document</h2>
           <button className="icon-button" type="button" aria-label="Close sharing" onClick={() => dialog.current?.close()}><X size={19} /></button>
         </div>
-        <p>Give another demo account permission to view this document.</p>
+        <p>Invite someone by their workspace email. This document will appear under Shared with me.</p>
         {shared.length > 0 && <ul className="share-list">
-          {recipients.filter((account) => shared.includes(account.id)).map((account) => (
-            <li key={account.id}>{account.name} <span>Can view</span></li>
+          {shared.map((account) => (
+            <li key={account._id}>{account.name} <span>{account.editable ? "Can edit" : "Can view"}</span></li>
           ))}
         </ul>}
-        {available.length > 0 && <form className="dialog-form" action={(formData) => {
+        <form className="dialog-form" action={(formData) => {
           setError("");
-          const recipientId = String(formData.get("recipient"));
+          setStatus("");
+          const recipientEmail = String(formData.get("recipient"));
           startSharing(async () => {
             try {
-              const result = await shareDocument(id, recipientId);
-              if (result.success) setShared((current) => [...current, recipientId]);
-              else setError(result.error);
+              const result = await shareDocument(id, recipientEmail);
+              if (result.recipient) {
+                const recipient = { ...result.recipient, editable: true };
+                setShared((current) => [...current.filter((account) => account._id !== recipient._id), recipient]);
+                setEmail("");
+                setStatus(`${recipient.name} can now edit this document.`);
+              } else setError(result.error);
             } catch {
               setError("Could not share this document. Try again.");
             }
           });
         }}>
-          <label htmlFor="recipient">Demo account</label>
-          <select id="recipient" name="recipient" required defaultValue="">
-            <option value="" disabled>Choose an account</option>
-            {available.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
-          </select>
-          <button className="button primary" disabled={busy}>{busy ? "Sharing…" : "Grant view access"}</button>
-        </form>}
+          <label htmlFor="recipient">Workspace email</label>
+          <input id="recipient" name="recipient" type="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} readOnly={busy} required />
+          <button className="button primary" disabled={busy}>{busy ? "Inviting…" : "Invite to edit"}</button>
+        </form>
+        {status && <p role="status">{status}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
       </dialog>
     </>

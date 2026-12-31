@@ -1,14 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { activeAccount, demoAccounts, findAccount } from "../../lib/accounts";
-import { readDocument, storageConfigured } from "../../lib/documents";
+import { publicAccounts, requireAccount } from "../../lib/accounts";
+import { readDocument } from "../../lib/documents";
 import { DocumentEditor } from "../../ui/document-editor";
 
 export default async function DocumentPage({ params }: { params: Promise<{ id: string }> }) {
-  const [{ id }, viewer] = await Promise.all([params, activeAccount()]);
+  const { id } = await params;
+  const viewer = await requireAccount(`/documents/${id}`);
   let document: Awaited<ReturnType<typeof readDocument>> = null;
+  let accounts: Awaited<ReturnType<typeof publicAccounts>> = [];
   try {
-    if (storageConfigured()) document = await readDocument(id, viewer.id);
+    document = await readDocument(id, viewer._id);
+    if (document) {
+      accounts = await publicAccounts(document.ownerId === viewer._id ? document.sharedWith : [document.ownerId]);
+    }
   } catch {
     return (
       <main className="workspace route-message">
@@ -20,18 +25,21 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   }
 
   if (!document) notFound();
-  const editable = document.ownerId === viewer.id;
+  const owner = document.ownerId === viewer._id;
+  const editable = owner || (document.editors?.includes(viewer._id) ?? false);
   return <DocumentEditor
-    key={`${id}:${viewer.id}`}
+    key={`${id}:${viewer._id}`}
     id={id}
     title={document.title}
     content={document.content}
     revision={document.revision}
     editable={editable}
-    configured
-    viewerId={viewer.id}
-    ownerName={findAccount(document.ownerId)?.name ?? "Workspace member"}
-    sharedWith={editable ? document.sharedWith : []}
-    recipients={editable ? demoAccounts.filter((account) => account.id !== viewer.id) : []}
+    owner={owner}
+    viewerId={viewer._id}
+    ownerName={owner ? viewer.name : (accounts[0]?.name ?? "Workspace member")}
+    sharedWith={owner ? accounts.map((account) => ({
+      ...account,
+      editable: document.editors?.includes(account._id) ?? false,
+    })) : []}
   />;
 }

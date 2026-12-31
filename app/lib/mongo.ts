@@ -4,10 +4,6 @@ const cache = globalThis as typeof globalThis & {
   ajaiaMongo?: { uri: string; client: MongoClient };
 };
 
-export function storageConfigured() {
-  return Boolean(process.env.MONGODB_URI?.trim());
-}
-
 export function database() {
   const uri = process.env.MONGODB_URI?.trim();
   if (!uri) throw new Error("MongoDB is not configured");
