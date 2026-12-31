@@ -1,0 +1,110 @@
+import { createHash, randomBytes } from "node:crypto";
+import { cache } from "react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { database } from "./mongo";
+import { verifyPassword } from "./passwords.mjs";
+
+type Account = {
+  _id: string;
+  name: string;
+  email: string;
+  passwordHash: string;
+};
+
+type Session = { _id: string; accountId: string; expiresAt: Date };
+type Attempt = { _id: string; count: number; expiresAt: Date };
+const cookieName = "ajaia-session";
+const sessionSeconds = 60 * 60 * 24 * 7;
+const attemptWindowMs = 15 * 60 * 1000;
+const accountFields = { name: 1, email: 1 };
+const cookieOptions = {
+  httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/",
+};
+
+export function normalizeEmail(value: unknown) {
+  if (typeof value !== "string") return null;
+  const email = value.trim().toLowerCase();
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+}
+
+function users() {
+  return database().collection<Account>("users");
+}
+
+function sessions() {
+  return database().collection<Session>("sessions");
+}
+
+function hash(value: string) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function validToken(value: string | undefined): value is string {
+  return !!value && /^[a-f0-9]{64}$/.test(value);
+}
+
+export async function publicAccounts(ids: string[]) {
+  if (!ids.length) return [];
+  return users().find({ _id: { $in: ids } }).project<Pick<Account, "_id" | "name" | "email">>(accountFields).toArray();
+}
+
+export async function accountByEmail(email: string) {
+  return users().findOne<Pick<Account, "_id" | "name" | "email">>({ email }, { projection: accountFields });
+}
+
+export const activeAccount = cache(async () => {
+  const token = (await cookies()).get(cookieName)?.value;
+  if (!validToken(token)) return null;
+  const session = await sessions().findOne({ _id: hash(token), expiresAt: { $gt: new Date() } });
+  if (!session) return null;
+  return users().findOne<Pick<Account, "_id" | "name" | "email">>({ _id: session.accountId }, { projection: accountFields });
+});
+
+export function loginDestination(value: unknown) {
+  return typeof value === "string" && /^\/documents\/(new|[a-f0-9]{24})$/i.test(value) ? value : "/";
+}
+
+export async function requireAccount(destination = "/") {
+  const account = await activeAccount();
+  if (!account) redirect(destination === "/" ? "/login" : `/login?next=${encodeURIComponent(destination)}`);
+  return account;
+}
+
+export async function authenticate(email: string, password: string) {
+  const windowStart = Math.floor(Date.now() / attemptWindowMs) * attemptWindowMs;
+  const attempts = database().collection<Attempt>("loginAttempts");
+  const attempt = await attempts.findOneAndUpdate(
+    { _id: hash(`${email}:${windowStart}`) },
+    { $inc: { count: 1 }, $setOnInsert: { expiresAt: new Date(windowStart + attemptWindowMs) } },
+    { upsert: true, returnDocument: "after" },
+  );
+  if (!attempt || attempt.count > 10) return false;
+
+  const account = await users().findOne({ email });
+  const matches = await verifyPassword(password, account?.passwordHash);
+  if (!account || !matches) return false;
+
+  const jar = await cookies();
+  const oldToken = jar.get(cookieName)?.value;
+  if (validToken(oldToken)) await sessions().deleteOne({ _id: hash(oldToken) });
+  const token = randomBytes(32).toString("hex");
+  await sessions().insertOne({
+    _id: hash(token),
+    accountId: account._id,
+    expiresAt: new Date(Date.now() + sessionSeconds * 1000),
+  });
+  await attempts.deleteOne({ _id: attempt._id });
+  jar.set(cookieName, token, { ...cookieOptions, maxAge: sessionSeconds });
+  return true;
+}
+
+export async function endSession() {
+  const jar = await cookies();
+  const token = jar.get(cookieName)?.value;
+  try {
+    if (validToken(token)) await sessions().deleteOne({ _id: hash(token) });
+  } finally {
+    jar.set(cookieName, "", { ...cookieOptions, maxAge: 0 });
+  }
+}

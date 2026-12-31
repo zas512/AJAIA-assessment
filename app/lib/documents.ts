@@ -1,0 +1,74 @@
+import { ObjectId } from "mongodb";
+import type { JSONContent } from "@tiptap/core";
+import { database } from "./mongo.ts";
+
+type DocumentRecord = {
+  title: string;
+  content: JSONContent;
+  ownerId: string;
+  sharedWith: string[];
+  editors?: string[];
+  updatedAt: Date;
+  revision: number;
+};
+
+function collection() {
+  return database().collection<DocumentRecord>("documents");
+}
+
+function documentId(id: string) {
+  return /^[a-f0-9]{24}$/i.test(id) ? new ObjectId(id) : null;
+}
+
+export async function listDocuments(accountId: string, view: "owned" | "shared") {
+  const filter = view === "owned"
+    ? { ownerId: accountId }
+    : { sharedWith: accountId, ownerId: { $ne: accountId } };
+
+  return collection()
+    .find(filter)
+    .project<Pick<DocumentRecord, "title" | "updatedAt" | "ownerId"> & { _id: ObjectId }>(
+      { title: 1, updatedAt: 1, ownerId: 1 },
+    )
+    .sort({ updatedAt: -1 })
+    .toArray();
+}
+
+export async function readDocument(id: string, accountId: string) {
+  const _id = documentId(id);
+  if (!_id) return null;
+  return collection().findOne({
+    _id,
+    $or: [{ ownerId: accountId }, { sharedWith: accountId }],
+  });
+}
+
+export async function createDocument(ownerId: string, title: string, content: JSONContent) {
+  const result = await collection().insertOne({
+    ownerId, title, content, sharedWith: [], updatedAt: new Date(), revision: 1,
+  });
+  return result.insertedId.toHexString();
+}
+
+export async function updateDocument(id: string, accountId: string, revision: number, title: string | null, content: JSONContent) {
+  const _id = documentId(id);
+  if (!_id) return false;
+  const access = title === null
+    ? { $or: [{ ownerId: accountId }, { editors: accountId, sharedWith: accountId }] }
+    : { ownerId: accountId };
+  const result = await collection().updateOne(
+    { _id, revision, ...access },
+    { $set: { ...(title === null ? {} : { title }), content, updatedAt: new Date() }, $inc: { revision: 1 } },
+  );
+  return result.matchedCount === 1;
+}
+
+export async function inviteEditor(id: string, ownerId: string, recipient: string) {
+  const _id = documentId(id);
+  if (!_id) return false;
+  const result = await collection().updateOne(
+    { _id, ownerId },
+    { $addToSet: { sharedWith: recipient, editors: recipient } },
+  );
+  return result.matchedCount === 1;
+}
