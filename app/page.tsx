@@ -37,7 +37,7 @@ export default async function HomePage({ searchParams }: {
               <span className="account-name">{account.name}</span>
               <ChevronDown size={15} />
             </summary>
-            <form className="account-options" action={signOut}>
+            <form className="menu-panel account-options" action={signOut}>
               <p>{account.email}</p>
               <button type="submit">Sign out</button>
             </form>

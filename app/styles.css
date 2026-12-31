@@ -29,12 +29,12 @@ h1, h2, p { margin: 0; }
 .brand-mark { width: 34px; height: 34px; display: grid; place-items: center; color: white; background: var(--accent); border-radius: 9px 9px 9px 3px; }
 .brand-divider { height: 19px; width: 1px; background: var(--line); margin: 0 2px; }
 .brand-section { color: var(--muted); font-size: .9rem; font-weight: 500; letter-spacing: 0; }
-.account-menu { position: relative; font-size: .88rem; }
+.account-menu, .download-menu { position: relative; font-size: .88rem; }
 .account-menu summary { display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: 8px; cursor: pointer; list-style: none; }
 .account-menu summary::-webkit-details-marker { display: none; }
 .avatar { width: 32px; height: 32px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; background: #e9e7fb; color: #4939a0; font-size: .75rem; font-weight: 700; }
-.account-options { position: absolute; z-index: 2; right: 0; top: calc(100% + 8px); width: 220px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); box-shadow: 0 12px 28px #1e20401a; }
-.account-options > p { padding: 6px 8px; color: var(--muted); overflow-wrap: anywhere; }
+.menu-panel { position: absolute; z-index: 2; right: 0; top: calc(100% + 8px); width: 220px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); box-shadow: 0 12px 28px #1e20401a; }
+.menu-panel > p { padding: 6px 8px; color: var(--muted); overflow-wrap: anywhere; }
 .account-options button { display: flex; gap: 8px; width: 100%; align-items: center; padding: 7px; color: var(--ink); background: none; border: 0; border-radius: 6px; text-align: left; }
 .account-options button:not(:disabled):hover { background: var(--lavender); }
 
@@ -49,6 +49,12 @@ h1, h2, p { margin: 0; }
 .primary:disabled { opacity: .62; }
 .secondary { background: var(--paper); border-color: var(--line); color: var(--ink); }
 .secondary:hover { border-color: #b7afeb; background: #fbfaff; }
+.download-menu summary { cursor: pointer; list-style: none; }
+.download-menu summary::-webkit-details-marker { display: none; }
+.download-options { width: 198px; }
+.download-options p { font-size: .78rem; }
+.download-options a { display: block; padding: 8px; border-radius: 6px; font-size: .87rem; }
+.download-options a:hover { background: var(--lavender); }
 .document-tabs { display: flex; gap: 26px; margin: 24px 0 18px; border-bottom: 1px solid var(--line); }
 .document-tabs a { display: inline-flex; align-items: center; gap: 8px; padding: 12px 3px; border-bottom: 2px solid transparent; font-size: .92rem; font-weight: 650; color: var(--muted); }
 .document-tabs a:hover, .document-tabs a[aria-current] { color: var(--accent-hover); }
@@ -80,6 +86,10 @@ h1, h2, p { margin: 0; }
 .editor-name input, .editor-name h1 { width: min(100%, 570px); margin: 0 0 3px; padding: 1px 4px; color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 4px; font-size: clamp(1rem, 2.5vw, 1.25rem); font-weight: 680; }
 .editor-name h1 { overflow-wrap: anywhere; }
 .editor-name input:hover { border-color: var(--line); }
+.title-edit { display: flex; align-items: center; gap: 4px; width: min(100%, 570px); }
+.title-edit input { min-width: 0; flex: 1; }
+.title-edit .icon-button { width: 28px; height: 28px; }
+.title-edit .icon-button:disabled { opacity: .6; }
 .save-status { padding-left: 5px; min-height: 18px; display: flex; gap: 5px; align-items: center; font-size: .76rem; color: var(--muted); }
 .icon-button { width: 36px; height: 36px; flex: 0 0 auto; display: inline-grid; place-items: center; padding: 0; border-radius: 7px; border: 0; color: var(--ink); background: transparent; }
 .icon-button:hover, .icon-button[aria-pressed="true"] { color: var(--accent-hover); background: var(--lavender); }

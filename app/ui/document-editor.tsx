@@ -3,12 +3,12 @@
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import type { JSONContent } from "@tiptap/core";
 import {
-  ArrowLeft, Bold, Check, Heading1, Heading2, Italic, List, ListOrdered,
+  ArrowLeft, Bold, Check, Download, Heading1, Heading2, Italic, List, ListOrdered,
   LockKeyhole, Pilcrow, Save, Underline, UserPlus, X,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { saveDocument, shareDocument } from "../actions";
+import { saveDocument, saveDocumentTitle, shareDocument } from "../actions";
 import { extensions } from "../lib/editor-schema";
 
 type Props = {
@@ -27,11 +27,16 @@ type Collaborator = { _id: string; name: string; email: string; editable: boolea
 
 export function DocumentEditor(props: Props) {
   const [title, setTitle] = useState(props.title);
+  const [savedTitle, setSavedTitle] = useState(props.title);
   const [revision, setRevision] = useState(props.revision);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState("");
+  const [titleError, setTitleError] = useState("");
   const [saving, startSaving] = useTransition();
+  const [renaming, startRenaming] = useTransition();
   const changeCount = useRef(0);
+  const titleChanged = title !== savedTitle;
+  const hasDraftChanges = dirty || titleChanged || (!props.id && savedTitle !== props.title);
 
   function changed() {
     changeCount.current += 1;
@@ -63,11 +68,46 @@ export function DocumentEditor(props: Props) {
   });
 
   useEffect(() => {
-    if (!dirty) return;
+    if (!hasDraftChanges) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [hasDraftChanges]);
+
+  function cancelTitle() {
+    setTitle(savedTitle);
+    setTitleError("");
+  }
+
+  function confirmTitle() {
+    if (renaming || !titleChanged) return;
+    const nextTitle = title.trim();
+    if (!nextTitle) {
+      setTitleError("Enter a document title.");
+      return;
+    }
+    setTitleError("");
+    const id = props.id;
+    if (!id || nextTitle === savedTitle) {
+      setTitle(nextTitle);
+      setSavedTitle(nextTitle);
+      return;
+    }
+
+    startRenaming(async () => {
+      try {
+        const result = await saveDocumentTitle(id, props.viewerId, savedTitle, nextTitle);
+        if (result.error) {
+          setTitleError(result.error);
+        } else {
+          setTitle(result.title);
+          setSavedTitle(result.title);
+        }
+      } catch {
+        setTitleError("Could not update the title. Try again.");
+      }
+    });
+  }
 
   function save() {
     if (!editor || saving) return;
@@ -78,16 +118,13 @@ export function DocumentEditor(props: Props) {
     setError("");
     startSaving(async () => {
       try {
-        const result = await saveDocument(props.id, props.viewerId, revision, props.owner ? title : null, body);
+        const result = await saveDocument(props.id, props.viewerId, revision, props.id ? null : title, body);
         if (result?.error) {
           setError(result.error);
           if (!props.id) editor.setEditable(true, false);
         } else if (result?.success) {
           setRevision(revision + 1);
-          if (changeCount.current === editsAtSave) {
-            setTitle(title.trim());
-            setDirty(false);
-          }
+          if (changeCount.current === editsAtSave) setDirty(false);
         }
       } catch {
         setError("Could not save the document. Try again.");
@@ -106,29 +143,56 @@ export function DocumentEditor(props: Props) {
             aria-label="Back to documents"
             title="Back to documents"
             onNavigate={(event) => {
-              if (dirty && !window.confirm("Leave without saving your changes?")) event.preventDefault();
+              if (hasDraftChanges && !window.confirm("Leave without saving your changes?")) event.preventDefault();
             }}
           ><ArrowLeft size={21} /></Link>
           <div className="editor-name">
             {props.owner ? (
-              <input aria-label="Document title" maxLength={120} value={title} readOnly={saving && !props.id} onChange={(event) => {
-                setTitle(event.target.value);
-                changed();
-              }} />
+              <div className="title-edit">
+                <input aria-label="Document title" maxLength={120} value={title} readOnly={renaming || (saving && !props.id)}
+                  onChange={(event) => {
+                    setTitle(event.target.value);
+                    setTitleError("");
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing) return;
+                    if (event.key === "Enter") confirmTitle();
+                    if (event.key === "Escape" && !renaming) cancelTitle();
+                  }}
+                />
+                {titleChanged && (
+                  <>
+                    <button className="icon-button" type="button" onClick={confirmTitle} disabled={renaming || (saving && !props.id)} aria-label="Save title" title="Save title"><Check size={16} /></button>
+                    <button className="icon-button" type="button" onClick={cancelTitle} disabled={renaming || (saving && !props.id)} aria-label="Cancel title edit" title="Cancel title edit"><X size={16} /></button>
+                  </>
+                )}
+              </div>
             ) : <h1>{title}</h1>}
             <span className="save-status" role="status">
               {props.editable
-                ? (saving ? "Saving…" : dirty || !props.id ? "Unsaved changes" : <><Check size={13} /> Saved</>)
+                ? (saving || renaming ? "Saving…" : hasDraftChanges || !props.id ? "Unsaved changes" : <><Check size={13} /> Saved</>)
                 : <><LockKeyhole size={13} /> Read only</>}
               {!props.owner && <span className="shared-owner">Shared by {props.ownerName}</span>}
             </span>
           </div>
-          {props.editable && <div className="editor-actions">
+          <div className="editor-actions">
+            {props.id && (
+              <details className="download-menu">
+                <summary className="button secondary"><Download size={16} /> Download</summary>
+                <div className="menu-panel download-options">
+                  {hasDraftChanges && <p>Downloads use the last saved version.</p>}
+                  <a href={`/documents/${props.id}/download/pdf`} download>PDF (.pdf)</a>
+                  <a href={`/documents/${props.id}/download/docx`} download>Word (.docx)</a>
+                </div>
+              </details>
+            )}
             {props.id && props.owner && <ShareButton id={props.id} initialShared={props.sharedWith} />}
-            <button className="button primary" type="button" disabled={!editor || saving || (!!props.id && !dirty)} onClick={save}>
-              <Save size={16} /> <span>{saving ? "Saving…" : "Save"}</span>
-            </button>
-          </div>}
+            {props.editable && (
+              <button className="button primary" type="button" disabled={!editor || saving || (!!props.id && !dirty)} onClick={save}>
+                <Save size={16} /> <span>{saving ? "Saving…" : "Save"}</span>
+              </button>
+            )}
+          </div>
         </div>
         {props.editable && editor && (
           <fieldset className="editor-tools" aria-label="Text formatting" disabled={saving && !props.id}>
@@ -150,6 +214,7 @@ export function DocumentEditor(props: Props) {
         )}
       </header>
       <div className="editor-canvas">
+        {titleError && <p className="notice form-error" role="alert">{titleError}</p>}
         {error && <p className="notice form-error" role="alert">{error}</p>}
         <div className="editor-paper">
           <EditorContent editor={editor} />

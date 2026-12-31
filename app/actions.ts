@@ -4,12 +4,37 @@ import { getSchema, type JSONContent } from "@tiptap/core";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { accountByEmail, activeAccount, normalizeEmail } from "./lib/accounts";
-import { createDocument, inviteEditor, readDocument, updateDocument } from "./lib/documents";
+import { createDocument, inviteEditor, readDocument, renameDocument, updateDocument } from "./lib/documents";
 import { extensions } from "./lib/editor-schema";
 
 const maxTitle = 120;
 const maxTextBytes = 100_000;
 const maxContentLength = 400_000;
+
+function normalizeTitle(title: unknown) {
+  if (typeof title !== "string") return null;
+  const trimmed = title.trim();
+  return trimmed && trimmed.length <= maxTitle ? trimmed : null;
+}
+
+export async function saveDocumentTitle(id: string, viewerId: string, previousTitle: string, title: string) {
+  const cleanTitle = normalizeTitle(title);
+  if (!cleanTitle) return { error: "Enter a title between 1 and 120 characters." };
+  const account = await activeAccount();
+  if (!account || account._id !== viewerId) return { error: "Your session changed. Sign in again before renaming." };
+
+  try {
+    if (typeof previousTitle !== "string" || !(await renameDocument(id, account._id, previousTitle, cleanTitle))) {
+      return { error: "The title changed or you no longer have permission to rename this document." };
+    }
+  } catch {
+    return { error: "Could not update the title. Try again." };
+  }
+
+  revalidatePath("/");
+  revalidatePath(`/documents/${id}`);
+  return { title: cleanTitle };
+}
 
 export async function saveDocument(
   id: string | null,
@@ -20,10 +45,10 @@ export async function saveDocument(
 ) {
   const account = await activeAccount();
   if (!account || account._id !== viewerId) return { error: "Your session changed. Sign in again before saving." };
-  if ((id === null || title !== null) && (typeof title !== "string" || !title.trim() || title.trim().length > maxTitle)) {
+  const cleanTitle = normalizeTitle(title);
+  if (id === null && !cleanTitle) {
     return { error: "Enter a title between 1 and 120 characters." };
   }
-  const cleanTitle = title === null ? null : title.trim();
 
   if (typeof serializedContent !== "string" || Buffer.byteLength(serializedContent) > maxContentLength) {
     return { error: "The document is too large or has an invalid format." };
@@ -46,7 +71,7 @@ export async function saveDocument(
     } else if (
       typeof id !== "string" ||
       !Number.isSafeInteger(revision) ||
-      !(await updateDocument(id, account._id, revision, cleanTitle, validated))
+      !(await updateDocument(id, account._id, revision, validated))
     ) {
       return { error: "The document changed or you no longer have edit access. Copy any unsaved text before reopening it." };
     }

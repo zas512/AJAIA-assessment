@@ -20,6 +20,10 @@ Select **Create an account** on the sign-in page to register with a name, email,
 
 Invitations grant in-app access immediately. Collaborators edit the same saved document. If someone saves a newer revision first, the app asks the other editor to reopen instead of overwriting that revision. View-only grants created in the earlier demo retain view access until the owner invites that account to edit.
 
+## Download documents
+
+Open a saved document and choose **Download**, then **PDF (.pdf)** or **Word (.docx)**. Owners and anyone with access can download the last saved version.
+
 ## Checks
 
 Run `npm test` with MongoDB configured to verify the document access rules. The test creates two independent drafts and cleans up its fixtures. Run `npm run build` to check the production build.

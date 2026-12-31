@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { ObjectId } from "mongodb";
 import { database } from "../app/lib/mongo.ts";
-import { createDocument, inviteEditor, listDocuments, readDocument, updateDocument } from "../app/lib/documents.ts";
+import { createDocument, inviteEditor, listDocuments, readDocument, renameDocument, updateDocument } from "../app/lib/documents.ts";
 
 test("invited editors can update a shared draft while ownership and access stay separate", async () => {
   const owner = randomUUID();
@@ -19,7 +19,7 @@ test("invited editors can update a shared draft while ownership and access stay 
     ids.push(new ObjectId(editorId));
 
     assert.equal(await readDocument(privateId, editor), null);
-    assert.equal(await updateDocument(privateId, editor, 1, null, doc("Denied")), false);
+    assert.equal(await updateDocument(privateId, editor, 1, doc("Denied")), false);
     assert.equal(await inviteEditor(privateId, editor, outsider), false);
     assert.equal(await inviteEditor(privateId, owner, editor), true);
     assert.equal(await inviteEditor(privateId, owner, editor), true);
@@ -28,11 +28,13 @@ test("invited editors can update a shared draft while ownership and access stay 
 
     assert.deepEqual((await listDocuments(editor, "owned")).map((row) => row.title), ["Editor's draft"]);
     assert.deepEqual((await listDocuments(editor, "shared")).map((row) => row.title), ["Owner's draft"]);
-    assert.equal(await updateDocument(privateId, editor, 1, "Denied rename", doc("Denied")), false);
-    assert.equal(await updateDocument(privateId, editor, 1, null, doc("Collaborator edit")), true);
-    assert.equal(await updateDocument(privateId, owner, 1, "Stale write", doc("Denied")), false);
+    assert.equal(await renameDocument(privateId, editor, "Owner's draft", "Denied rename"), false);
+    assert.equal(await renameDocument(privateId, owner, "Owner's draft", "New title"), true);
+    assert.equal(await renameDocument(privateId, owner, "Owner's draft", "Stale rename"), false);
+    assert.equal(await updateDocument(privateId, editor, 1, doc("Collaborator edit")), true);
+    assert.equal(await updateDocument(privateId, owner, 1, doc("Denied")), false);
     const saved = await readDocument(privateId, owner);
-    assert.equal(saved.title, "Owner's draft");
+    assert.equal(saved.title, "New title");
     assert.deepEqual(saved.content, doc("Collaborator edit"));
     assert.deepEqual(saved.sharedWith, [editor]);
   } finally {

@@ -50,15 +50,22 @@ export async function createDocument(ownerId: string, title: string, content: JS
   return result.insertedId.toHexString();
 }
 
-export async function updateDocument(id: string, accountId: string, revision: number, title: string | null, content: JSONContent) {
+export async function updateDocument(id: string, accountId: string, revision: number, content: JSONContent) {
   const _id = documentId(id);
   if (!_id) return false;
-  const access = title === null
-    ? { $or: [{ ownerId: accountId }, { editors: accountId, sharedWith: accountId }] }
-    : { ownerId: accountId };
   const result = await collection().updateOne(
-    { _id, revision, ...access },
-    { $set: { ...(title === null ? {} : { title }), content, updatedAt: new Date() }, $inc: { revision: 1 } },
+    { _id, revision, $or: [{ ownerId: accountId }, { editors: accountId, sharedWith: accountId }] },
+    { $set: { content, updatedAt: new Date() }, $inc: { revision: 1 } },
+  );
+  return result.matchedCount === 1;
+}
+
+export async function renameDocument(id: string, ownerId: string, previousTitle: string, title: string) {
+  const _id = documentId(id);
+  if (!_id) return false;
+  const result = await collection().updateOne(
+    { _id, ownerId, title: previousTitle },
+    { $set: { title, updatedAt: new Date() } },
   );
   return result.matchedCount === 1;
 }
