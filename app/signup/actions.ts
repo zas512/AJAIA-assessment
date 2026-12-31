@@ -21,7 +21,7 @@ export async function createAccount(_previous: { error: string }, formData: Form
   } catch {
     return { error: "Could not create the account. Try again in a moment." };
   }
-  if (!accountId) return { error: "An account already uses that email. Sign in to continue." };
+  if (!accountId) return { error: "An account already uses that email. Sign in to manage it." };
 
   try {
     await startSession(accountId);

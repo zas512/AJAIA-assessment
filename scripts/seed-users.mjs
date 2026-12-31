@@ -28,7 +28,7 @@ async function seed() {
       const passwordHash = await hashPassword(demoPassword);
       await users.updateOne(
         identity,
-        { $set: { passwordHash }, $setOnInsert: { name: account.name } },
+        { $set: { passwordHash }, $setOnInsert: { name: account.name }, $inc: { passwordVersion: 1 } },
         { upsert: true },
       );
       if (existing) await sessions.deleteMany({ accountId: account._id });

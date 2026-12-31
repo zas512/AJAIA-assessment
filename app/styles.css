@@ -35,8 +35,8 @@ h1, h2, p { margin: 0; }
 .avatar { width: 32px; height: 32px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; background: #e9e7fb; color: #4939a0; font-size: .75rem; font-weight: 700; }
 .menu-panel { position: absolute; z-index: 2; right: 0; top: calc(100% + 8px); width: 220px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); box-shadow: 0 12px 28px #1e20401a; }
 .menu-panel > p { padding: 6px 8px; color: var(--muted); overflow-wrap: anywhere; }
-.account-options button { display: flex; gap: 8px; width: 100%; align-items: center; padding: 7px; color: var(--ink); background: none; border: 0; border-radius: 6px; text-align: left; }
-.account-options button:not(:disabled):hover { background: var(--lavender); }
+.account-options :is(a, button) { display: block; width: 100%; padding: 7px; color: var(--ink); background: none; border: 0; border-radius: 6px; text-align: left; }
+.account-options :is(a, button):hover { background: var(--lavender); }
 
 .workspace { width: min(100% - 64px, 1040px); margin: 58px auto 64px; }
 .workspace-hero { display: flex; justify-content: space-between; align-items: end; gap: 24px; padding: clamp(25px, 5vw, 50px); border: 1px solid #dfdef2; border-radius: 18px 18px 18px 5px; background: #ebeafa; }

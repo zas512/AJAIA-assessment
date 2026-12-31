@@ -11,16 +11,17 @@ type Account = {
   name: string;
   email: string;
   passwordHash: string;
+  passwordVersion?: number;
 };
 
-type SignedInAccount = Pick<Account, "_id" | "name" | "email">;
+type SignedInAccount = Pick<Account, "_id" | "name" | "email" | "passwordVersion">;
 type AccountName = Pick<Account, "_id" | "name">;
-type Session = { _id: string; accountId: string; expiresAt: Date };
+type Session = { _id: string; accountId: string; expiresAt: Date; passwordVersion?: number };
 type Attempt = { _id: string; count: number; expiresAt: Date };
 const cookieName = "ajaia-session";
 const sessionSeconds = 60 * 60 * 24 * 7;
 const attemptWindowMs = 15 * 60 * 1000;
-const accountFields = { name: 1, email: 1 };
+const accountFields = { name: 1, email: 1, passwordVersion: 1 };
 const cookieOptions = {
   httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/",
 };
@@ -61,10 +62,13 @@ export const activeAccount = cache(async () => {
   if (!validToken(token)) return null;
   const session = await sessions().findOne({ _id: hash(token), expiresAt: { $gt: new Date() } });
   if (!session) return null;
-  return users().findOne<SignedInAccount>({ _id: session.accountId }, { projection: accountFields });
+  const account = await users().findOne<SignedInAccount>({ _id: session.accountId }, { projection: accountFields });
+  if (!account || (account.passwordVersion ?? 0) !== (session.passwordVersion ?? 0)) return null;
+  return account;
 });
 
 export function loginDestination(value: unknown) {
+  if (value === "/account/password") return value;
   return typeof value === "string" && /^\/documents\/(new|[a-f0-9]{24})$/i.test(value) ? value : "/";
 }
 
@@ -89,7 +93,7 @@ export async function authenticate(email: string, password: string) {
   const matches = await verifyPassword(password, account?.passwordHash);
   if (!account || !matches) return false;
 
-  await startSession(account._id);
+  await startSession(account._id, account.passwordVersion);
   await attempts.deleteOne({ _id: attempt._id });
   return true;
 }
@@ -108,7 +112,16 @@ export async function registerAccount(name: string, email: string, password: str
   return accountId;
 }
 
-export async function startSession(accountId: string) {
+export async function replacePassword(account: SignedInAccount, password: string) {
+  const passwordHash = await hashPassword(password);
+  const result = await users().updateOne(
+    { _id: account._id, passwordVersion: account.passwordVersion ?? { $exists: false } },
+    { $set: { passwordHash }, $inc: { passwordVersion: 1 } },
+  );
+  return result.matchedCount === 1 ? (account.passwordVersion ?? 0) + 1 : null;
+}
+
+export async function startSession(accountId: string, passwordVersion = 0) {
   const jar = await cookies();
   const oldToken = jar.get(cookieName)?.value;
   if (validToken(oldToken)) await sessions().deleteOne({ _id: hash(oldToken) });
@@ -116,6 +129,7 @@ export async function startSession(accountId: string) {
   await sessions().insertOne({
     _id: hash(token),
     accountId,
+    passwordVersion,
     expiresAt: new Date(Date.now() + sessionSeconds * 1000),
   });
   jar.set(cookieName, token, { ...cookieOptions, maxAge: sessionSeconds });

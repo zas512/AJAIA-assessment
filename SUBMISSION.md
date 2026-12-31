@@ -14,6 +14,7 @@
 4. **Create a second account.** Open the live product in a private browser window and sign up with a different email. Try opening the first account’s document URL. It should be unavailable until the owner shares it.
 5. **Share and collaborate.** In the first account, open the document, select **Share**, enter the second account’s email, and choose **Invite to edit**. In the second account, open **Shared with me**, edit the document, and click **Save**. Reopen it in the first account to see the edit. Each account can create separate drafts under **My documents**.
 6. **Try import and export.** Select **Import text** and upload a UTF-8 `.txt` file up to 100 KB. Open the resulting document, then use **Download** to export the saved version to PDF or Word (.docx).
+7. **Change your password.** Open the account menu and select **Change password**. Set a new password, sign out, and sign back in with it. Verify that your owned and shared documents are still available.
 
 ## Scope
 

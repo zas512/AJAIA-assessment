@@ -8,6 +8,8 @@
 
 Select **Create an account** on the sign-in page to register with a name, email, and password. Registration signs you in and opens your own workspace. Sessions persist across browser restarts for up to seven days. Other users can invite you by your registered email.
 
+Open your account menu and choose **Change password** to set a new password. The current browser stays signed in and other sessions end immediately.
+
 ## Try an invitation
 
 1. Create an account and save a new document. You can also import a UTF-8 `.txt` file up to 100 KB.
