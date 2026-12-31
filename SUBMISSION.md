@@ -19,11 +19,3 @@
 ## Scope
 
 The app supports document creation, renaming, rich-text editing, persistent storage, text import, and invitations. Invited collaborators can edit. Owners control the title and sharing. Collaboration uses explicit saves and detects conflicting revisions.
-
-## Materials to add before submitting
-
-- Architecture note
-- AI workflow note
-- Text file with the 3–5 minute Loom walkthrough URL
-
-Package the materials in one Google Drive folder with this file, the source code, and the README.
