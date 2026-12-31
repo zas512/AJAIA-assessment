@@ -14,7 +14,7 @@ I asked Claude to review the implementation. In my own review afterward, I simpl
 
 ## Testing
 
-Codex helped write and run the MongoDB access test and ran the production build. The automated test covers private access, invited edits, owner-only renaming, and conflicts from stale saves. Browser and HTTP checks exercised signup on a fresh database, sign-in persistence, formatted save and reopen, sharing between two accounts, UTF-8 import, and PDF and Word downloads. Separate two-account checks verified duplicate signup handling, password changes, and document isolation.
+Codex helped write the MongoDB access test and the file-conversion tests. The suite checks private access, invited edits, owner-only renaming, stale saves, formatting in imported files, and invalid file rejection. Codex also ran the production build and helped verify signup, session persistence, saved formatting, and two-account sharing in the browser and through HTTP requests. Separate two-account checks verified duplicate signup handling, password changes, and document isolation.
 
 ## Deployment
 

@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { saveDocument, saveDocumentTitle, shareDocument } from "../actions";
 import { extensions } from "../lib/editor-schema";
+import { downloadFormats } from "../lib/file-formats";
 
 type Props = {
   id: string | null;
@@ -181,8 +182,9 @@ export function DocumentEditor(props: Props) {
                 <summary className="button secondary"><Download size={16} /> Download</summary>
                 <div className="menu-panel download-options">
                   {hasDraftChanges && <p>Downloads use the last saved version.</p>}
-                  <a href={`/documents/${props.id}/download/pdf`} download>PDF (.pdf)</a>
-                  <a href={`/documents/${props.id}/download/docx`} download>Word (.docx)</a>
+                  {Object.entries(downloadFormats).map(([format, { label }]) => (
+                    <a key={format} href={`/documents/${props.id}/download/${format}`} download>{label}</a>
+                  ))}
                 </div>
               </details>
             )}

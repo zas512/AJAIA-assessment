@@ -12,17 +12,19 @@ Open your account menu and choose **Change password** to set a new password. The
 
 ## Try an invitation
 
-1. Create an account and save a new document. You can also import a UTF-8 `.txt` file up to 100 KB.
+1. Create an account and save a new document, or start with **Import text**.
 2. Create a second account in a private browser window. In the first account, select **Share**, enter the second account’s email, and select **Invite to edit**.
 3. In the second account, open **Shared with me**, edit the document, and save.
 4. Reopen the document in the first account to see the edit. Owners manage titles and invitations.
 
 Invitations grant in-app access immediately. Collaborators edit the same saved document. If someone saves a newer revision first, the app asks the other editor to reopen instead of overwriting that revision.
 
-## Download documents
+## Import and download documents
 
-Open a saved document and choose **Download**, then **PDF (.pdf)** or **Word (.docx)**. Owners and anyone with access can download the last saved version.
+**Import text** creates an editable document from UTF-8 text (`.txt`) or Markdown (`.md`) up to 100 KB, or Word (`.docx`) up to 500 KB. Markdown and Word imports preserve supported text, headings, emphasis, and lists.
+
+Open a saved document and choose **Download** to export PDF, Word, Markdown, or plain text. Owners and anyone with access can download the last saved version.
 
 ## Checks
 
-Run `npm test` with MongoDB configured to verify the document access rules. The test creates two independent drafts and cleans up its fixtures. Run `npm run build` to check the production build.
+Run `npm test` with MongoDB configured to verify document access and file conversion. The access test creates two independent drafts and cleans up its fixtures. Run `npm run build` to check the production build.

@@ -2,7 +2,7 @@
 
 ## Application
 
-Next.js App Router serves the workspace, account pages, and Tiptap editor. Server Actions handle account and document changes. A route handler generates PDF and Word downloads from the saved document. Vercel deploys the GitHub `main` branch, and the public demo uses a separate database from local development.
+Next.js App Router serves the workspace, account pages, and Tiptap editor. Server Actions handle account and document changes. A route handler generates downloads from the saved document. Vercel deploys the GitHub `main` branch, and the public demo uses a separate database from local development.
 
 ## Data and access
 
@@ -16,4 +16,4 @@ Passwords are hashed with scrypt. The browser holds an opaque session cookie, an
 
 I prioritized the flow from signup to a document that a second account can edit. Explicit saves give that flow a clear success point. Each body save checks the revision and increments it in the same database update, so a stale edit cannot overwrite a newer one. Title changes are handled separately so a rename and a body edit can save independently.
 
-UTF-8 text import covers a common way to bring existing notes into the editor. PDF and Word downloads use the last saved revision. The MongoDB integration test exercises document isolation, invitation access, owner-only renaming, and stale-save rejection.
+Text, Markdown, and Word import all convert to the same editor schema so users can edit and share imported content immediately. Imports validate the file type, size, and resulting content. PDF, Word, Markdown, and text downloads use the last saved revision. Automated tests cover format conversion, document isolation, invitation access, owner-only renaming, and stale-save rejection.

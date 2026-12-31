@@ -6,9 +6,10 @@ import { revalidatePath } from "next/cache";
 import { accountByEmail, activeAccount, normalizeEmail } from "./lib/accounts";
 import { createDocument, inviteEditor, readDocument, renameDocument, updateDocument } from "./lib/documents";
 import { extensions } from "./lib/editor-schema";
+import { checkImportFile } from "./lib/file-formats";
+import { readImport } from "./lib/text-formats";
 
 const maxTitle = 120;
-const maxTextBytes = 100_000;
 const maxContentLength = 400_000;
 const documentSchema = getSchema(extensions);
 
@@ -82,34 +83,29 @@ export async function saveDocument(
   return { success: true as const };
 }
 
-export async function importText(_previous: { error: string }, formData: FormData) {
+export async function importDocument(_previous: { error: string }, formData: FormData) {
   const account = await activeAccount();
   if (!account) return { error: "Sign in again before importing a file." };
   const file = formData.get("file");
-  if (!(file instanceof File) || !file.name.toLowerCase().endsWith(".txt")) {
-    return { error: "Choose a .txt file." };
-  }
-  if (file.size > maxTextBytes) return { error: "Choose a .txt file smaller than 100 KB." };
+  if (!(file instanceof File)) return { error: "Choose a file to import." };
+  const { format, error } = checkImportFile(file);
+  if (error) return { error };
 
-  let text: string;
+  let content: JSONContent;
   try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+    content = await readImport(new Uint8Array(await file.arrayBuffer()), format);
   } catch {
-    return { error: "Choose a UTF-8 plain text file." };
+    return {
+      error: format === "docx"
+        ? "Could not read this Word file. Try a smaller .docx file."
+        : `Could not read this file. Choose a UTF-8 .${format} file.`,
+    };
   }
-  if (text.includes("\u0000")) return { error: "Choose a UTF-8 plain text file." };
-
-  const content: JSONContent = {
-    type: "doc",
-    content: text.split(/\r\n|\r|\n/).map((line) =>
-      line ? { type: "paragraph", content: [{ type: "text", text: line }] } : { type: "paragraph" },
-    ),
-  };
   if (Buffer.byteLength(JSON.stringify(content)) > maxContentLength) {
-    return { error: "This file has too many lines to import." };
+    return { error: "This file has too much content to import." };
   }
 
-  const title = file.name.slice(0, -4).trim().slice(0, maxTitle) || "Imported document";
+  const title = file.name.slice(0, file.name.lastIndexOf(".")).trim().slice(0, maxTitle) || "Imported document";
   let id: string;
   try {
     id = await createDocument(account._id, title, content);

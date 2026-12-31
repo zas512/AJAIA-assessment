@@ -1,14 +1,12 @@
 import { activeAccount } from "../../../../lib/accounts";
 import { createDocx, createPdf } from "../../../../lib/document-export";
 import { readDocument } from "../../../../lib/documents";
+import { downloadFormats, isDownloadFormat, type DownloadFormat } from "../../../../lib/file-formats";
+import { createMarkdown, createPlainText } from "../../../../lib/text-formats";
 
-const mimeTypes = {
-  pdf: "application/pdf",
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-};
 const cacheControl = "private, no-store";
 
-function attachmentName(title: string, format: "pdf" | "docx") {
+function attachmentName(title: string, format: DownloadFormat) {
   const cleanTitle = title.toWellFormed().replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g, "-").replace(/^[. ]+|[. ]+$/g, "");
   const filename = `${cleanTitle || "document"}.${format}`;
   const fallback = filename.replace(/[^\x20-\x7e]/g, "_");
@@ -24,7 +22,7 @@ export async function GET(_request: Request, { params }: {
   params: Promise<{ id: string; format: string }>;
 }) {
   const { id, format } = await params;
-  if (format !== "pdf" && format !== "docx") return failure("Download format unavailable.", 404);
+  if (!isDownloadFormat(format)) return failure("Download format unavailable.", 404);
 
   try {
     const account = await activeAccount();
@@ -32,13 +30,18 @@ export async function GET(_request: Request, { params }: {
     const document = await readDocument(id, account._id);
     if (!document) return failure("Document unavailable.", 404);
 
-    const render = format === "pdf" ? createPdf : createDocx;
-    const file = await render(document.title, document.content);
-    return new Response(new Uint8Array(file), {
+    let file: string | Uint8Array<ArrayBuffer>;
+    switch (format) {
+      case "md": file = createMarkdown(document.content); break;
+      case "txt": file = createPlainText(document.content); break;
+      case "pdf": file = new Uint8Array(await createPdf(document.title, document.content)); break;
+      case "docx": file = new Uint8Array(await createDocx(document.title, document.content)); break;
+    }
+    return new Response(file, {
       headers: {
         "Cache-Control": cacheControl,
         "Content-Disposition": attachmentName(document.title, format),
-        "Content-Type": mimeTypes[format],
+        "Content-Type": downloadFormats[format].mime,
         "X-Content-Type-Options": "nosniff",
       },
     });
