@@ -4,10 +4,12 @@
 
 1. Use Node.js 22.18 or newer and run `npm install`.
 2. Copy `.env.example` to `.env.local` and set `MONGODB_URI`. The database defaults to `ajaia`.
-3. Run `npm run seed -- --save-credentials` to create the reviewer accounts. Newly generated passwords go into the Git-ignored `.env.seed.local`. Existing passwords are preserved on subsequent runs.
+3. Run `npm run seed` to create the reviewer accounts or reset their passwords to the demo value.
 4. Run `npm run dev` and open [localhost:3000](http://localhost:3000/).
 
-The seeded accounts are `morgan@ajaia.example` and `riley@ajaia.example`. To choose their initial passwords, set `SEED_MORGAN_PASSWORD` and `SEED_RILEY_PASSWORD` in your local environment before seeding. Use between 12 and 256 characters. The seeder only prints generated passwords if you omit `--save-credentials`.
+The seeded accounts are `morgan@ajaia.example` and `riley@ajaia.example`. Both use the demo password `qwerty123`.
+
+Select **Create an account** on the sign-in page to register with a name, email, and password. Registration signs you in and opens your own workspace. Other users can invite you by your registered email.
 
 ## Try an invitation
 

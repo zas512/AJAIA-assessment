@@ -121,6 +121,9 @@ h1, h2, p { margin: 0; }
 .login-form input { width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; }
 .login-form input + label { margin-top: 5px; }
 .login-form .button { margin-top: 8px; }
+.input-hint, .login-panel .account-link { font-size: .88rem; color: var(--muted); }
+.login-panel .account-link { margin-top: 17px; }
+.account-link a { color: var(--accent-hover); font-weight: 650; text-decoration: underline; text-underline-offset: 2px; }
 
 @media (max-width: 660px) {
   .header-inner { padding: 0 16px; }

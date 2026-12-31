@@ -1,9 +1,10 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { MongoServerError } from "mongodb";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { database } from "./mongo";
-import { verifyPassword } from "./passwords.mjs";
+import { hashPassword, verifyPassword } from "./passwords.mjs";
 
 type Account = {
   _id: string;
@@ -85,18 +86,35 @@ export async function authenticate(email: string, password: string) {
   const matches = await verifyPassword(password, account?.passwordHash);
   if (!account || !matches) return false;
 
+  await startSession(account._id);
+  await attempts.deleteOne({ _id: attempt._id });
+  return true;
+}
+
+export async function registerAccount(name: string, email: string, password: string) {
+  if (await accountByEmail(email)) return null;
+  const accountId = randomUUID();
+  const passwordHash = await hashPassword(password);
+  try {
+    await users().insertOne({ _id: accountId, email, name, passwordHash });
+  } catch (error) {
+    if (error instanceof MongoServerError && error.code === 11000) return null;
+    throw error;
+  }
+  return accountId;
+}
+
+export async function startSession(accountId: string) {
   const jar = await cookies();
   const oldToken = jar.get(cookieName)?.value;
   if (validToken(oldToken)) await sessions().deleteOne({ _id: hash(oldToken) });
   const token = randomBytes(32).toString("hex");
   await sessions().insertOne({
     _id: hash(token),
-    accountId: account._id,
+    accountId,
     expiresAt: new Date(Date.now() + sessionSeconds * 1000),
   });
-  await attempts.deleteOne({ _id: attempt._id });
   jar.set(cookieName, token, { ...cookieOptions, maxAge: sessionSeconds });
-  return true;
 }
 
 export async function endSession() {
