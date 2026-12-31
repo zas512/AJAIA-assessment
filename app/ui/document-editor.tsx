@@ -8,7 +8,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { saveDocument, saveDocumentTitle, shareDocument } from "../actions";
+import { changeDocumentAccess, saveDocument, saveDocumentTitle, shareDocument } from "../actions";
+import { roleLabels, type Collaborator, type DocumentRole, type ShareRole } from "../lib/document-access";
 import { extensions } from "../lib/editor-schema";
 import { downloadFormats } from "../lib/file-formats";
 
@@ -23,8 +24,6 @@ type Props = {
   ownerName: string;
   sharedWith: Collaborator[];
 };
-
-type Collaborator = { _id: string; name: string; editable: boolean };
 
 export function DocumentEditor(props: Props) {
   const [title, setTitle] = useState(props.title);
@@ -177,6 +176,7 @@ export function DocumentEditor(props: Props) {
             </span>
           </div>
           <div className="editor-actions">
+            {props.id && <PeopleWithAccess ownerName={props.ownerName} collaborators={props.sharedWith} />}
             {props.id && (
               <details className="download-menu">
                 <summary className="button secondary"><Download size={16} /> Download</summary>
@@ -188,7 +188,7 @@ export function DocumentEditor(props: Props) {
                 </div>
               </details>
             )}
-            {props.id && props.owner && <ShareButton id={props.id} initialShared={props.sharedWith} />}
+            {props.id && props.owner && <ShareButton id={props.id} collaborators={props.sharedWith} />}
             {props.editable && (
               <button className="button primary" type="button" disabled={!editor || saving || (!!props.id && !dirty)} onClick={save}>
                 <Save size={16} /> <span>{saving ? "Saving…" : "Save"}</span>
@@ -235,16 +235,69 @@ function Tool({ label, icon: Icon, pressed, run }: {
   return <button type="button" className="icon-button" aria-label={label} title={label} aria-pressed={!!pressed} onMouseDown={(event) => event.preventDefault()} onClick={run}><Icon size={18} /></button>;
 }
 
-function ShareButton({ id, initialShared }: {
+function PeopleWithAccess({ ownerName, collaborators }: {
+  ownerName: string;
+  collaborators: Collaborator[];
+}) {
+  const people: { _id: string; name: string; role: DocumentRole }[] = [
+    { _id: "owner", name: ownerName, role: "owner" },
+    ...collaborators,
+  ];
+  const visible = people.slice(0, 2);
+  const overflow = people.length - visible.length;
+
+  return (
+    <details className="access-menu">
+      <summary className="access-summary" aria-label="People with access">
+        <span className="avatar-stack" aria-hidden>
+          {visible.map((person) => (
+            <span className="avatar" key={person._id} title={`${person.name} · ${roleLabels[person.role]}`}>
+              {person.name.split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join("").toUpperCase()}
+            </span>
+          ))}
+          {overflow > 0 && <span className="avatar access-count">+{overflow}</span>}
+        </span>
+      </summary>
+      <div className="menu-panel access-options">
+        <p>People with access</p>
+        <ul>
+          {people.map((person) => (
+            <li key={person._id}><span>{person.name}</span><span>{roleLabels[person.role]}</span></li>
+          ))}
+        </ul>
+      </div>
+    </details>
+  );
+}
+
+function ShareButton({ id, collaborators }: {
   id: string;
-  initialShared: Collaborator[];
+  collaborators: Collaborator[];
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [shared, setShared] = useState(initialShared);
   const [email, setEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<ShareRole>("editor");
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [busy, startSharing] = useTransition();
+
+  function updateAccess(action: () => Promise<{ error?: string; message?: string }>, onSuccess?: () => void) {
+    setError("");
+    setStatus("");
+    startSharing(async () => {
+      try {
+        const result = await action();
+        if (result.error) {
+          setError(result.error);
+        } else {
+          setStatus(result.message);
+          onSuccess?.();
+        }
+      } catch {
+        setError("Could not update access. Try again.");
+      }
+    });
+  }
 
   return (
     <>
@@ -254,32 +307,34 @@ function ShareButton({ id, initialShared }: {
           <h2 id="share-title">Share document</h2>
           <button className="icon-button" type="button" aria-label="Close sharing" onClick={() => dialog.current?.close()}><X size={19} /></button>
         </div>
-        <p>Invite someone by their workspace email. This document will appear under Shared with me.</p>
-        {shared.length > 0 && <ul className="share-list">
-          {shared.map((account) => (
-            <li key={account._id}>{account.name} <span>{account.editable ? "Can edit" : "Can view"}</span></li>
+        <p>Invite someone by their workspace email and choose what they can do.</p>
+        {collaborators.length > 0 && <ul className="share-list">
+          {collaborators.map((account) => (
+            <li key={account._id}>
+              <span>{account.name}</span>
+              <select aria-label={`Access for ${account.name}`} value={account.role} disabled={busy} onChange={(event) => {
+                const role = event.target.value as ShareRole;
+                updateAccess(() => changeDocumentAccess(id, account._id, role));
+              }}>
+                <option value="viewer">Can view</option>
+                <option value="editor">Can edit</option>
+              </select>
+              <button className="icon-button" type="button" aria-label={`Remove access for ${account.name}`} title="Remove access"
+                disabled={busy} onClick={() => updateAccess(() => changeDocumentAccess(id, account._id, null))}><X size={16} /></button>
+            </li>
           ))}
         </ul>}
         <form className="dialog-form" action={() => {
-          setError("");
-          setStatus("");
-          startSharing(async () => {
-            try {
-              const result = await shareDocument(id, email);
-              if (result.recipient) {
-                const recipient = { ...result.recipient, editable: true };
-                setShared((current) => [...current.filter((account) => account._id !== recipient._id), recipient]);
-                setEmail("");
-                setStatus(`${recipient.name} can now edit this document.`);
-              } else setError(result.error);
-            } catch {
-              setError("Could not share this document. Try again.");
-            }
-          });
+          updateAccess(() => shareDocument(id, email, inviteRole), () => setEmail(""));
         }}>
           <label htmlFor="recipient">Workspace email</label>
           <input id="recipient" name="recipient" type="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} readOnly={busy} required />
-          <button className="button primary" disabled={busy}>{busy ? "Inviting…" : "Invite to edit"}</button>
+          <label htmlFor="invite-role">Permission</label>
+          <select id="invite-role" value={inviteRole} onChange={(event) => setInviteRole(event.target.value as ShareRole)} disabled={busy}>
+            <option value="viewer">Can view</option>
+            <option value="editor">Can edit</option>
+          </select>
+          <button className="button primary" disabled={busy}>{busy ? "Updating…" : inviteRole === "editor" ? "Invite to edit" : "Invite to view"}</button>
         </form>
         {status && <p role="status">{status}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}

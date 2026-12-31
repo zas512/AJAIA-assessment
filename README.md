@@ -13,11 +13,13 @@ Open your account menu and choose **Change password** to set a new password. The
 ## Try an invitation
 
 1. Create an account and save a new document, or start with **Import text**.
-2. Create a second account in a private browser window. In the first account, select **Share**, enter the second account’s email, and select **Invite to edit**.
+2. Create a second account in a private browser window. In the first account, select **Share**, enter the second account’s email, choose **Can edit**, and select **Invite to edit**.
 3. In the second account, open **Shared with me**, edit the document, and save.
 4. Reopen the document in the first account to see the edit. Owners manage titles and invitations.
 
 Invitations grant in-app access immediately. Collaborators edit the same saved document. If someone saves a newer revision first, the app asks the other editor to reopen instead of overwriting that revision.
+
+Owners can also grant **Can view** access, change roles, or remove access from **Share**. Viewers can open and download the document. The initials in the editor header show who has access and their roles.
 
 ## Import and download documents
 

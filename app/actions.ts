@@ -4,7 +4,8 @@ import { getSchema, type JSONContent } from "@tiptap/core";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { accountByEmail, activeAccount, normalizeEmail } from "./lib/accounts";
-import { createDocument, inviteEditor, readDocument, renameDocument, updateDocument } from "./lib/documents";
+import { createDocument, readDocument, renameDocument, setDocumentAccess, updateDocument } from "./lib/documents";
+import { isShareRole, type ShareRole } from "./lib/document-access";
 import { extensions } from "./lib/editor-schema";
 import { checkImportFile } from "./lib/file-formats";
 import { readImport } from "./lib/text-formats";
@@ -116,9 +117,10 @@ export async function importDocument(_previous: { error: string }, formData: For
   redirect(`/documents/${id}`);
 }
 
-export async function shareDocument(id: string, recipientEmail: string) {
+export async function shareDocument(id: string, recipientEmail: string, role: ShareRole) {
   const owner = await activeAccount();
   if (!owner) return { error: "Sign in again before sending an invitation." };
+  if (!isShareRole(role)) return { error: "Choose view or edit access." };
   const email = normalizeEmail(recipientEmail);
   if (!email || email === owner.email) return { error: "Enter the email address of another workspace account." };
   try {
@@ -128,12 +130,29 @@ export async function shareDocument(id: string, recipientEmail: string) {
     }
     const recipient = await accountByEmail(email);
     if (!recipient) return { error: "No workspace account uses that email." };
-    if (!(await inviteEditor(id, owner._id, recipient._id))) {
+    if (!(await setDocumentAccess(id, owner._id, recipient._id, role))) {
       return { error: "Only the document owner can share it." };
     }
     revalidatePath(`/documents/${id}`);
-    return { recipient: { _id: recipient._id, name: recipient.name } };
+    return { message: `${recipient.name} can now ${role === "editor" ? "edit" : "view"} this document.` };
   } catch {
     return { error: "Could not share this document. Try again." };
+  }
+}
+
+export async function changeDocumentAccess(id: string, recipient: string, role: ShareRole | null) {
+  const owner = await activeAccount();
+  if (!owner) return { error: "Sign in again before changing access." };
+  if (typeof recipient !== "string" || !recipient || (role !== null && !isShareRole(role))) {
+    return { error: "Choose a workspace account and a valid access level." };
+  }
+  try {
+    if (!(await setDocumentAccess(id, owner._id, recipient, role, true))) {
+      return { error: "This account’s access has changed. Reopen the document to try again." };
+    }
+    revalidatePath(`/documents/${id}`);
+    return { message: role === null ? "Access removed." : "Access updated." };
+  } catch {
+    return { error: "Could not update access. Try again." };
   }
 }

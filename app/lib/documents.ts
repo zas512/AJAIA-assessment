@@ -1,5 +1,6 @@
-import { ObjectId } from "mongodb";
+import { ObjectId, type UpdateFilter } from "mongodb";
 import type { JSONContent } from "@tiptap/core";
+import type { ShareRole } from "./document-access.ts";
 import { database } from "./mongo.ts";
 
 type DocumentRecord = {
@@ -70,12 +71,31 @@ export async function renameDocument(id: string, ownerId: string, previousTitle:
   return result.matchedCount === 1;
 }
 
-export async function inviteEditor(id: string, ownerId: string, recipient: string) {
+export async function setDocumentAccess(
+  id: string,
+  ownerId: string,
+  recipient: string,
+  role: ShareRole | null,
+  existingOnly = false,
+) {
   const _id = documentId(id);
-  if (!_id) return false;
+  if (!_id || ownerId === recipient) return false;
+
+  let update: UpdateFilter<DocumentRecord>;
+  switch (role) {
+    case "editor":
+      update = { $addToSet: { sharedWith: recipient, editors: recipient } };
+      break;
+    case "viewer":
+      update = { $addToSet: { sharedWith: recipient }, $pull: { editors: recipient } };
+      break;
+    case null:
+      update = { $pull: { sharedWith: recipient, editors: recipient } };
+      break;
+  }
   const result = await collection().updateOne(
-    { _id, ownerId },
-    { $addToSet: { sharedWith: recipient, editors: recipient } },
+    { _id, ownerId, ...(existingOnly || role === null ? { sharedWith: recipient } : {}) },
+    update,
   );
   return result.matchedCount === 1;
 }

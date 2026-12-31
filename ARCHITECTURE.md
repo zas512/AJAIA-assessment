@@ -8,7 +8,7 @@ Next.js App Router serves the workspace, account pages, and Tiptap editor. Serve
 
 MongoDB stores each document as one record with its title, Tiptap JSON, owner ID, sharing grants, revision, and last-edited timestamp. Storing the editor’s JSON preserves headings, lists, and inline formatting when a document reopens. The dashboard reads document metadata, while the editor and download route load the full content.
 
-The server gets the account ID from the session and checks it in the document query. Owners can rename and share. Invited editors can update content. The same read check protects both the editor URL and downloads. Email addresses are normalized and unique, and a password change keeps the account ID and document ownership intact.
+The server gets the account ID from the session and checks it in the document query. Owners can rename, grant viewer or editor access, change roles, and revoke access. Viewers can open and download the document. Editors can also update content. Permission changes update the sharing and editor lists in one MongoDB write, and each save checks the current grants. Email addresses are normalized and unique, and a password change keeps the account ID and document ownership intact.
 
 Passwords are hashed with scrypt. The browser holds an opaque session cookie, and MongoDB stores its digest and expiration. Password changes rotate the current session and invalidate older sessions for that account.
 
