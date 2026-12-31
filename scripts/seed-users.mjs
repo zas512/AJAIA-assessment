@@ -1,4 +1,5 @@
 import { MongoClient } from "mongodb";
+import { ensureDatabaseIndexes } from "../app/lib/mongo.ts";
 import { hashPassword, verifyPassword } from "../app/lib/passwords.mjs";
 
 const seedAccounts = [
@@ -15,13 +16,7 @@ async function seed() {
     const db = client.db(process.env.MONGODB_DB || "ajaia");
     const users = db.collection("users");
     const sessions = db.collection("sessions");
-    await Promise.all([
-      users.createIndex({ email: 1 }, { unique: true }),
-      sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
-      db.collection("loginAttempts").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
-      db.collection("documents").createIndex({ ownerId: 1, updatedAt: -1 }),
-      db.collection("documents").createIndex({ sharedWith: 1, updatedAt: -1 }),
-    ]);
+    await ensureDatabaseIndexes(db);
 
     for (const account of seedAccounts) {
       const identity = { _id: account._id, email: account.email };

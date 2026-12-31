@@ -3,7 +3,7 @@ import { MongoServerError } from "mongodb";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { database } from "./mongo";
+import { database, ensureDatabaseIndexes } from "./mongo";
 import { hashPassword, verifyPassword } from "./passwords.mjs";
 
 type Account = {
@@ -73,6 +73,7 @@ export async function requireAccount(destination = "/") {
 }
 
 export async function authenticate(email: string, password: string) {
+  await ensureDatabaseIndexes();
   const windowStart = Math.floor(Date.now() / attemptWindowMs) * attemptWindowMs;
   const attempts = database().collection<Attempt>("loginAttempts");
   const attempt = await attempts.findOneAndUpdate(
@@ -92,6 +93,7 @@ export async function authenticate(email: string, password: string) {
 }
 
 export async function registerAccount(name: string, email: string, password: string) {
+  await ensureDatabaseIndexes();
   if (await accountByEmail(email)) return null;
   const accountId = randomUUID();
   const passwordHash = await hashPassword(password);

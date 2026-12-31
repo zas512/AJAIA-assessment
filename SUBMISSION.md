@@ -6,14 +6,14 @@
 - [Source repository](https://github.com/zas512/AJAIA-assessment)
 - [Local setup and test instructions](README.md)
 
-## Reviewer accounts
+## What to test
 
-| Account | Email | Demo password |
-| --- | --- | --- |
-| Morgan Lee | `morgan@ajaia.example` | `qwerty123` |
-| Riley Chen | `riley@ajaia.example` | `qwerty123` |
-
-Sign in as Morgan, create a document or import a UTF-8 `.txt` file, format the text, and save. Edit the title and confirm with the checkmark. Use **Share** to invite Riley. In a private browser window, sign in as Riley and open the document under **Shared with me**. Edit and save it, then reopen it as Morgan. Use **Download** on a saved document to export PDF or Word.
+1. **Sign up.** Open the live product and choose **Create an account**. Enter a name, a unique email address, and a password with at least eight characters. Your account opens directly to **My documents**.
+2. **Check sign-in persistence.** Close the tab and reopen the live link in the same browser profile. You should still be signed in. A session lasts up to seven days or until you sign out.
+3. **Create, rename, and edit.** Choose **New document**, enter a title, and add a heading, formatted text, and a list. Click **Save**. Edit the title and click the checkmark to confirm it, or the X to cancel the edit. Close and reopen the document from **My documents** to check the saved title and formatting.
+4. **Create a second account.** Open the live product in a private browser window and sign up with a different email. Try opening the first account’s document URL. It should be unavailable until the owner shares it.
+5. **Share and collaborate.** In the first account, open the document, select **Share**, enter the second account’s email, and choose **Invite to edit**. In the second account, open **Shared with me**, edit the document, and click **Save**. Reopen it in the first account to see the edit. Each account can create separate drafts under **My documents**.
+6. **Try import and export.** Select **Import text** and upload a UTF-8 `.txt` file up to 100 KB. Open the resulting document, then use **Download** to export the saved version to PDF or Word (.docx).
 
 ## Scope
 
